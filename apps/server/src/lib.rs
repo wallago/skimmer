@@ -26,7 +26,7 @@ pub mod server;
 
 use prelude::*;
 
-use crate::app::App;
+use crate::app::{App, lock::RunLock};
 
 /// Runs `skimmer`.
 ///
@@ -43,13 +43,14 @@ pub async fn run(args: &Args) -> Result<()> {
             result = tokio::signal::ctrl_c() => {
                 tracing::info!("Interrupted: {:?}", result);
             },
-            result = server::start(&config) => {
+            result = server::start(args, &config) => {
                 tracing::info!("Server stopped: {:?}", result);
                 result?;
             },
         }
         return Ok(());
     }
+    let _lock = RunLock::take(config.database.clone())?;
     let mut app = App::new(args, config).await?;
     app.run().await
 

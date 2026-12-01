@@ -26,10 +26,10 @@ pub(super) fn routes() -> Router<AppState> {
 }
 
 /// An error answered as `{"error": "..."}`.
-struct ApiError(StatusCode, String);
+pub(super) struct ApiError(pub(super) StatusCode, pub(super) String);
 
 /// What a route answers.
-type ApiResult<T> = std::result::Result<Json<T>, ApiError>;
+pub(super) type ApiResult<T> = std::result::Result<Json<T>, ApiError>;
 
 impl From<Error> for ApiError {
     fn from(error: Error) -> Self {
@@ -100,7 +100,10 @@ mod tests {
     /// The app over a store holding one unread briefing on 2026-11-23.
     fn app() -> Router {
         let day = NaiveDate::from_ymd_opt(2026, 11, 23).unwrap();
-        routes(AppState::new(Store::sample(day)), None)
+        routes(
+            AppState::new(Store::sample(day), Args::default(), Config::default()),
+            None,
+        )
     }
 
     /// Sends `request`, answers the status and the JSON body.

@@ -9,6 +9,8 @@ use crate::{app::store::Store, config::Config, prelude::*};
 
 /// `/api/days` and `/api/briefings`.
 mod briefings;
+/// `/api/refresh`.
+mod refresh;
 /// The web app at `/`.
 mod web;
 
@@ -17,13 +19,22 @@ mod web;
 pub(crate) struct AppState {
     /// The database. The lock makes requests touch it one at a time.
     store: Arc<Mutex<Store>>,
+    /// What a refresh runs with: the same as the daily run.
+    args: Arc<Args>,
+    /// The config a refresh runs with.
+    config: Arc<Config>,
+    /// How the last refresh started here ended.
+    last: refresh::Last,
 }
 
 impl AppState {
-    /// Wraps an open store.
-    pub(crate) fn new(store: Store) -> Self {
+    /// Wraps an open store, and what a refresh runs with.
+    pub(crate) fn new(store: Store, args: Args, config: Config) -> Self {
         Self {
             store: Arc::new(Mutex::new(store)),
+            args: Arc::new(args),
+            config: Arc::new(config),
+            last: refresh::Last::default(),
         }
     }
 
@@ -42,7 +53,9 @@ async fn health() -> StatusCode {
 /// Global server routes. With `web`, the web app in that folder answers
 /// every other path.
 fn routes(state: AppState, web: Option<&Path>) -> Router {
-    let mut router = Router::new().merge(briefings::routes());
+    let mut router = Router::new()
+        .merge(briefings::routes())
+        .merge(refresh::routes());
     if let Some(dir) = web {
         router = router.merge(web::routes(dir));
     }
@@ -55,8 +68,12 @@ fn routes(state: AppState, web: Option<&Path>) -> Router {
 ///
 /// Returns an [`Error`] if the database cannot be opened or the address
 /// cannot be bound.
-pub async fn start(config: &Config) -> Result<()> {
-    let state = AppState::new(Store::open(config.database.clone())?);
+pub async fn start(args: &Args, config: &Config) -> Result<()> {
+    let state = AppState::new(
+        Store::open(config.database.clone())?,
+        args.clone(),
+        config.clone(),
+    );
     let (address, port) = (&config.server.address, config.server.port);
     let listener = tokio::net::TcpListener::bind(format!("{address}:{port}")).await?;
     tracing::info!("Server running on {}", listener.local_addr()?);
