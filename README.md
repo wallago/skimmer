@@ -111,6 +111,12 @@ Serves the saved briefings from `database` for the web app, until Ctrl-C or SIGT
 | `GET /api/days` | Every day with briefings, newest first: `[{day, unread, viewed, finished, input_tokens, output_tokens, cost_usd}]`. `cost_usd` is priced when each briefing is written, and is `null` for a model missing from the price table |
 | `GET /api/days/{day}` | That day's briefings (`day` like `2026-11-23`), with digest, highlights, sources and `status` |
 | `PUT /api/briefings/{id}/status` | Body `{"status": "unread" \| "viewed" \| "finished"}`; answers the briefing, `404` if there is none |
+| `POST /api/refresh` | Briefs every topic now, as the daily run does, in the background: `202`, or `409` while a run is going |
+| `GET /api/refresh` | `{running, finished_at, error}`: whether a run is going (this one or the daily one), and how the last one started here ended |
+
+`serve` runs a refresh with its own flags, so `skimmer --dry-run serve` refreshes without
+calling the API. A run holds `<database>.lock` from start to end: a daily run that starts during
+a refresh waits for it, and a refresh asked for during a run answers `409`.
 
 There is no login: keep it on `127.0.0.1`, or reach it over a VPN or a reverse proxy.
 
@@ -132,6 +138,8 @@ colours. Install it from the browser ("Add to Home Screen") and it opens offline
   todos. On Android this is what badges the icon. They come from the app itself, not a push
   server, so they appear when the app runs, not at 07:00 sharp with the app closed.
 - **Usage:** tokens and cost per day, with the total.
+- **Refresh:** briefs every topic now instead of waiting for the next morning, then shows what it
+  wrote. It reads "Refreshing…" while a run is going, the daily one included.
 
 ```sh
 just web::dev      # Vite on :5173, /api proxied to a local `skimmer serve` on :3000

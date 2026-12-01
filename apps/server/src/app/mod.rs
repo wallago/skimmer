@@ -21,6 +21,9 @@ mod render;
 /// Briefings database.
 pub(crate) mod store;
 
+/// One run at a time.
+pub(crate) mod lock;
+
 /// What one web search costs, on top of the tokens its results add.
 const SEARCH_USD: f64 = 0.01;
 

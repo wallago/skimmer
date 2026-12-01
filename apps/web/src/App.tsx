@@ -4,8 +4,10 @@ import {
   type Day,
   getDay,
   getDays,
+  getRefresh,
   type Status,
   setStatus,
+  startRefresh,
   unreadCount,
 } from "./api";
 import { updateBadge } from "./badge";
@@ -32,6 +34,9 @@ function useAutoSync(sync: () => void) {
     };
   }, [sync]);
 }
+
+/** How often the app asks whether a refresh it's waiting on is over. */
+const REFRESH_POLL_MS = 3_000;
 
 /** Where the morning popup remembers the last day it was shown for. */
 const POPUP_KEY = "skimmer.popup-day";
@@ -71,6 +76,7 @@ export function App() {
   const [popup, setPopup] = useState(false);
   const [undo, setUndo] = useState<Undo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   // Bumped by the auto sync: the effects below fetch again on each bump.
   const [tick, setTick] = useState(0);
   const bump = useCallback(() => setTick((t) => t + 1), []);
@@ -102,6 +108,47 @@ export function App() {
       })
       .catch((e: unknown) => setError(String(e)));
   }, [refreshDays, tick]);
+
+  // A run already going on start, the daily one say, shows as one.
+  useEffect(() => {
+    getRefresh().then(
+      (r) => setRefreshing(r.running),
+      () => {
+        // An older server without refresh: the button just starts one.
+      },
+    );
+  }, []);
+
+  // While a run is going, ask every few seconds; once it's over, fetch what it wrote.
+  useEffect(() => {
+    if (!refreshing) return;
+    const timer = window.setInterval(() => {
+      getRefresh().then(
+        (r) => {
+          if (r.running) return;
+          setRefreshing(false);
+          if (r.error) setError(r.error);
+          bump();
+        },
+        (e: unknown) => {
+          setRefreshing(false);
+          setError(String(e));
+        },
+      );
+    }, REFRESH_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [refreshing, bump]);
+
+  const refreshNow = async () => {
+    setError(null);
+    setRefreshing(true);
+    try {
+      await startRefresh();
+    } catch {
+      // A 409 means a run is going already: follow it. Any other failure
+      // shows on the first poll.
+    }
+  };
 
   useEffect(() => {
     if (!undo) return;
@@ -181,6 +228,9 @@ export function App() {
             onClick={() => setPage("usage")}
           >
             Usage
+          </button>
+          <button type="button" disabled={refreshing} onClick={() => void refreshNow()}>
+            {refreshing ? "Refreshing…" : "Refresh"}
           </button>
         </nav>
       </header>

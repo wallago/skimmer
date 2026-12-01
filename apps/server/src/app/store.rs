@@ -177,17 +177,27 @@ impl Store {
     /// Returns an [`Error`] if there is no state directory, or the database
     /// cannot be opened or migrated.
     pub(crate) fn open(path: Option<PathBuf>) -> Result<Self> {
-        let path = match path {
-            Some(path) => path,
-            None => state_dir()
-                .ok_or(Error::StatePath)?
-                .join(env!("CARGO_PKG_NAME"))
-                .join("skimmer.db"),
-        };
+        let path = Self::path(path)?;
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
         Self::migrate(Connection::open(path)?)
+    }
+
+    /// Where the database lives: `path`, else
+    /// `$XDG_STATE_HOME/skimmer/skimmer.db`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] if there is no `path` and no state directory.
+    pub(crate) fn path(path: Option<PathBuf>) -> Result<PathBuf> {
+        match path {
+            Some(path) => Ok(path),
+            None => Ok(state_dir()
+                .ok_or(Error::StatePath)?
+                .join(env!("CARGO_PKG_NAME"))
+                .join("skimmer.db")),
+        }
     }
 
     /// An in-memory store holding one sample briefing on `day`, for tests.

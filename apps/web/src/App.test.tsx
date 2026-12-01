@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import type { Briefing, Day } from "./api";
@@ -107,4 +107,32 @@ test("a new morning arriving while the app is open shows the popup", async () =>
   days = [{ ...DAY, day: "2026-11-24" }, read];
   fireEvent(document, new Event("visibilitychange"));
   expect(await screen.findByRole("dialog", { name: "New briefings" })).toBeTruthy();
+});
+
+test("refresh briefs every topic now, then fetches what it wrote", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let running = false;
+  const posts: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.endsWith("api/refresh")) {
+      if (init?.method === "POST") {
+        posts.push(url);
+        running = true;
+      }
+      return new Response(JSON.stringify({ running, finished_at: null, error: null }));
+    }
+    if (url.endsWith("api/days")) return new Response(JSON.stringify([DAY]));
+    return new Response(JSON.stringify([BRIEFING]));
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByText("Later"));
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  const busy = await screen.findByRole("button", { name: "Refreshing…" });
+  expect((busy as HTMLButtonElement).disabled).toBe(true);
+  expect(posts).toEqual(["/api/refresh"]);
+  // The run ends: the next poll sees it and the button comes back.
+  running = false;
+  await act(() => vi.advanceTimersByTimeAsync(3_000));
+  expect(await screen.findByRole("button", { name: "Refresh" })).toBeTruthy();
+  vi.useRealTimers();
 });

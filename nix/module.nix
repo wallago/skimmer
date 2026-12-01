@@ -13,7 +13,9 @@ let
   verboseFlag = lib.optionalString (
     cfg.verbose > 0
   ) " -${lib.concatStrings (lib.replicate cfg.verbose "v")}";
-  command = "${lib.getExe cfg.package} --config %d/config${verboseFlag}";
+  dryRunFlag = lib.optionalString cfg.dry_run " --dry-run";
+  # `serve` gets the flags too: a refresh from the web app runs like the timer.
+  command = "${lib.getExe cfg.package} --config %d/config${verboseFlag}${dryRunFlag}";
   # Both units read the same config and, through XDG_STATE_HOME, open the same
   # database: /var/lib/skimmer/skimmer.db.
   shared = {
@@ -125,7 +127,7 @@ in
         wants = [ "network-online.target" ];
         serviceConfig = {
           Type = "oneshot";
-          ExecStart = "${command}${lib.optionalString cfg.dry_run " --dry-run"}";
+          ExecStart = command;
         }
         // shared;
       };

@@ -1,5 +1,5 @@
 // The `skimmer serve` API: days with their counts and spend, a day's
-// briefings, and setting a briefing's read state.
+// briefings, setting a briefing's read state, and briefing every topic now.
 
 /** How far the reader got through a briefing. */
 export type Status = "unread" | "viewed" | "finished";
@@ -73,6 +73,23 @@ export function setStatus(id: number, status: Status): Promise<Briefing> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ status }),
   });
+}
+
+/** Whether a run is going, and how the last one started from the app ended. */
+export interface Refresh {
+  running: boolean;
+  finished_at: string | null;
+  error: string | null;
+}
+
+/** Whether a run is going: one started from the app, or the daily one. */
+export function getRefresh(): Promise<Refresh> {
+  return json<Refresh>("api/refresh");
+}
+
+/** Briefs every topic now, in the background. Fails with 409 while a run is going. */
+export function startRefresh(): Promise<Refresh> {
+  return json<Refresh>("api/refresh", { method: "POST" });
 }
 
 /** Briefings not finished yet, across `days`: the number on the app icon. */
