@@ -1,9 +1,13 @@
-import { useEffect, useRef } from "react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import type { Briefing } from "../api";
+import { swipeAction } from "../swipe";
+
+/** How long the slide out takes: matches `.reader`'s transition in `index.css`. */
+const SLIDE_OUT_MS = 200;
 
 /**
  * One briefing, full page. Reaching its end calls `onFinished` once, which
- * marks it finished.
+ * marks it finished. Swiping right slides it away and calls `onBack`.
  */
 export function Reader({
   briefing,
@@ -30,10 +34,52 @@ export function Reader({
     return () => observer.disconnect();
   }, [finished, onFinished]);
 
+  // The swipe back: the page follows the finger right, then slides out or snaps back.
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const [dx, setDx] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(onBack, SLIDE_OUT_MS);
+    return () => clearTimeout(timer);
+  }, [leaving, onBack]);
+
+  const down = (event: PointerEvent) => {
+    if (!leaving) start.current = { x: event.clientX, y: event.clientY };
+  };
+  const move = (event: PointerEvent) => {
+    const from = start.current;
+    if (!from) return;
+    const moveX = event.clientX - from.x;
+    // Mostly vertical is a scroll: leave the page where it is. It never goes left.
+    if (Math.abs(moveX) > 2 * Math.abs(event.clientY - from.y)) setDx(Math.max(0, moveX));
+  };
+  const up = (event: PointerEvent) => {
+    const from = start.current;
+    start.current = null;
+    if (from && swipeAction(event.clientX - from.x, event.clientY - from.y) === "read") {
+      setLeaving(true);
+    }
+    setDx(0);
+  };
+
   const source = (id: number) => briefing.sources.find((s) => s.id === id);
 
   return (
-    <article className="reader">
+    <article
+      className={dx ? "reader dragging" : "reader"}
+      style={{
+        transform: leaving ? "translateX(100%)" : dx ? `translateX(${dx}px)` : undefined,
+      }}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={() => {
+        start.current = null;
+        setDx(0);
+      }}
+    >
       <button type="button" className="back" onClick={onBack}>
         ‹ Back
       </button>
