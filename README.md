@@ -138,8 +138,8 @@ colours. Install it from the browser ("Add to Home Screen") and it opens offline
   todos. On Android this is what badges the icon. They come from the app itself, not a push
   server, so they appear when the app runs, not at 07:00 sharp with the app closed.
 - **Usage:** tokens and cost per day, with the total.
-- **Refresh:** briefs every topic now instead of waiting for the next morning, then shows what it
-  wrote. It reads "Refreshing…" while a run is going, the daily one included.
+- **Refresh:** after a yes on "Refresh now?", since each topic is a paid Claude call, briefs every
+  topic now instead of waiting for the next morning, then shows what it wrote. It reads "Refreshing…" while a run is going, the daily one included.
 
 ```sh
 just web::dev      # Vite on :5173, /api proxied to a local `skimmer serve` on :3000
