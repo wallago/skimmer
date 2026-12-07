@@ -83,6 +83,24 @@ test("swiping right marks it read, with an undo", async () => {
   expect(puts).toEqual(['/api/briefings/1/status {"status":"finished"}']);
 });
 
+test("swiping right in the reader goes back to the list", async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByText("Later"));
+  fireEvent.click(await screen.findByRole("button", { name: /Rust 2\.0/ }));
+  const article = await screen.findByRole("article");
+  // A short drag snaps back: still reading.
+  fireEvent.pointerDown(article, { clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(article, { clientX: 40, clientY: 12 });
+  fireEvent.pointerUp(article, { clientX: 40, clientY: 12 });
+  expect(screen.getByRole("article")).toBeTruthy();
+  // A long one slides it away, then shows the list.
+  fireEvent.pointerDown(article, { clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(article, { clientX: 200, clientY: 12 });
+  fireEvent.pointerUp(article, { clientX: 200, clientY: 12 });
+  expect(await screen.findByText("Today")).toBeTruthy();
+  expect(screen.queryByRole("article")).toBeNull();
+});
+
 test("the usage page lists tokens and cost per day", async () => {
   render(<App />);
   fireEvent.click(await screen.findByText("Later"));

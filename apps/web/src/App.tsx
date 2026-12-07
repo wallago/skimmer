@@ -196,6 +196,8 @@ export function App() {
   };
 
   const current = briefings.find((b) => b.id === open);
+  // Stable, so the reader's slide out isn't restarted by a re-render.
+  const closeReader = useCallback(() => setOpen(null), []);
   const finishCurrent = useCallback(() => {
     if (open !== null) void change(open, "finished");
   }, [open, change]);
@@ -203,7 +205,7 @@ export function App() {
   if (current) {
     return (
       <main>
-        <Reader briefing={current} onBack={() => setOpen(null)} onFinished={finishCurrent} />
+        <Reader briefing={current} onBack={closeReader} onFinished={finishCurrent} />
       </main>
     );
   }

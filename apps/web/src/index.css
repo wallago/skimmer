@@ -466,3 +466,18 @@ table.usage {
   background: var(--panel);
   color: var(--accent);
 }
+
+/* Reader: swipe right to go back */
+.reader {
+  touch-action: pan-y pinch-zoom;
+  transition: transform 0.2s ease-out;
+}
+
+.reader.dragging {
+  transition: none;
+}
+
+/* No sideways scrollbar while the reader slides out. */
+main:has(> .reader) {
+  overflow-x: clip;
+}
