@@ -15,7 +15,8 @@ saves each answer to a SQLite database that `skimmer serve` shows on your phone.
 3. **Window** — entries published after `--since`, else after that topic's last run, else one
    `interval` ago.
 4. **Ask** — entries are rendered as escaped `<entry id="…">` blocks and sent to the Messages
-   API with a JSON schema, so the answer comes back as a digest plus cited highlights.
+   API with a JSON schema, so the answer comes back as a title, a one-line summary, a digest
+   and cited highlights.
 5. **Save** — each briefing goes to the `database`, unread, with its source links back to each
    entry.
 6. **Record** — each briefed topic's `last_run` is stamped in the `database`, so the next run

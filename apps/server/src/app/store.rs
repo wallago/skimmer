@@ -42,6 +42,10 @@ create table topic_state (
     last_run  text not null  -- end of the last briefed window, RFC 3339
 );
 ",
+    "
+alter table briefings add column title   text not null default '';  -- '': written before titles
+alter table briefings add column summary text not null default '';
+",
 ];
 
 /// How far the reader got through a briefing.
@@ -113,6 +117,10 @@ pub(crate) struct Saved {
     pub(crate) since: String,
     /// How many entries were scanned.
     pub(crate) scanned: i64,
+    /// What happened, in one or two sentences; empty for older briefings.
+    pub(crate) title: String,
+    /// The short line under the title; empty for older briefings.
+    pub(crate) summary: String,
     /// Claude's prose synthesis.
     pub(crate) digest: String,
     /// `[{headline, detail, entry_ids}]`.
@@ -148,6 +156,8 @@ impl Saved {
             question: row.get("question")?,
             since: row.get("since")?,
             scanned: row.get("scanned")?,
+            title: row.get("title")?,
+            summary: row.get("summary")?,
             digest: row.get("digest")?,
             highlights: json(7)?,
             sources: json(8)?,
@@ -336,8 +346,8 @@ impl Store {
         self.conn.execute(
             "insert into briefings (topic, day, question, since, scanned, digest, highlights,
                                     sources, model, created_at, updated_at,
-                                    input_tokens, output_tokens, cost_usd)
-            values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11, ?12, ?13)",
+                                    input_tokens, output_tokens, cost_usd, title, summary)
+            values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
                 briefing.topic,
                 day.to_string(),
@@ -352,6 +362,8 @@ impl Store {
                 spend.input_tokens,
                 spend.output_tokens,
                 spend.cost_usd,
+                briefing.analysis.get_title(),
+                briefing.analysis.get_summary(),
             ],
         )?;
         Ok(())
@@ -372,7 +384,7 @@ mod tests {
             question: "What's new?".to_string(),
             since: "2026-11-22T06:00:00Z".parse().unwrap(),
             analysis: serde_json::from_str(
-                r#"{"digest": "A quiet day.",
+                r#"{"title": "Nothing much.", "summary": "S", "digest": "A quiet day.",
                     "highlights": [{"headline": "H", "detail": "D", "entry_ids": [42]}]}"#,
             )
             .unwrap(),
@@ -448,6 +460,8 @@ mod tests {
         let first = &saved[0];
         assert_eq!(first.topic, "rust");
         assert_eq!(first.status, Status::Unread);
+        assert_eq!(first.title, "Nothing much.");
+        assert_eq!(first.summary, "S");
         assert_eq!(first.highlights[0]["entry_ids"][0], 42);
         assert_eq!(first.sources[0]["url"], "https://example.com/42");
         assert!(store.on_day(day.succ_opt().unwrap()).unwrap().is_empty());
@@ -475,6 +489,27 @@ mod tests {
         store.set_last_run_at("rust", second).unwrap();
         assert_eq!(store.last_run("rust").unwrap(), Some(second));
         assert_eq!(store.last_run("bicycle").unwrap(), None);
+    }
+
+    #[test]
+    fn briefings_from_before_titles_read_back_with_empty_ones() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(&MIGRATIONS[..3].concat()).unwrap();
+        conn.pragma_update(None, "user_version", 3).unwrap();
+        conn.execute(
+            "insert into briefings (topic, day, question, since, scanned, digest, highlights,
+                                    sources, model, created_at, updated_at)
+            values ('rust', '2026-11-23', 'Q', 'S', 1, 'A quiet day.', '[]', '[]', 'm', 'T', 'T')",
+            [],
+        )
+        .unwrap();
+        let store = Store::migrate(conn).unwrap();
+        let saved = store
+            .on_day(NaiveDate::from_ymd_opt(2026, 11, 23).unwrap())
+            .unwrap();
+        assert_eq!(saved[0].title, "");
+        assert_eq!(saved[0].summary, "");
+        assert_eq!(saved[0].digest, "A quiet day.");
     }
 
     #[test]

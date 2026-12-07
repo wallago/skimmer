@@ -39,12 +39,21 @@ export interface Briefing {
   question: string;
   since: string;
   scanned: number;
+  /** What happened, in one or two sentences; empty for briefings written before titles. */
+  title: string;
+  /** A short line under the title; empty for briefings written before titles. */
+  summary: string;
   digest: string;
   highlights: Highlight[];
   sources: Source[];
   model: string;
   status: Status;
   updated_at: string;
+}
+
+/** The line that says what happened: the title, else the first headline, else the question. */
+export function titleOf(briefing: Briefing): string {
+  return briefing.title || (briefing.highlights[0]?.headline ?? briefing.question);
 }
 
 /** Fetches `path` as JSON, throwing on a non-2xx answer. */

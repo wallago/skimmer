@@ -148,7 +148,7 @@ mod tests {
         "role": "assistant",
         "content": [
             {"type": "thinking", "thinking": ""},
-            {"type": "text", "text": "{\"digest\":\"A quiet day.\",\"highlights\":[{\"headline\":\"Rust 2.0\",\"detail\":\"Not really.\",\"entry_ids\":[42]}]}"}
+            {"type": "text", "text": "{\"title\":\"T\",\"summary\":\"S\",\"digest\":\"A quiet day.\",\"highlights\":[{\"headline\":\"Rust 2.0\",\"detail\":\"Not really.\",\"entry_ids\":[42]}]}"}
         ],
         "stop_reason": "end_turn",
         "stop_sequence": null,

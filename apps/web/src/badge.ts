@@ -4,7 +4,7 @@
 // new briefing also gets a quiet notification, as wallago/todo does for its
 // due todos.
 
-import type { Briefing } from "./api";
+import { type Briefing, titleOf } from "./api";
 
 /** Tag prefix of the briefing notifications, so other notifications are left alone. */
 const TAG = "briefing:";
@@ -36,11 +36,6 @@ export interface Notifier {
   showNotification(title: string, options?: NotificationOptions): Promise<void>;
 }
 
-/** The notification's second line: the first headline, else the question. */
-function bodyOf(briefing: Briefing): string {
-  return briefing.highlights[0]?.headline ?? briefing.question;
-}
-
 /**
  * One quiet notification per unread briefing, closed once it is opened or
  * read. An unchanged one is left as is, so it doesn't move or buzz. Does
@@ -60,7 +55,7 @@ export async function showUnread(
       if (!unread.has(n.tag)) n.close();
     }
     for (const [tag, briefing] of unread) {
-      const body = bodyOf(briefing);
+      const body = titleOf(briefing);
       const old = shown.find((n) => n.tag === tag);
       if (old?.title === briefing.topic && old.body === body) continue;
       await reg.showNotification(briefing.topic, {
