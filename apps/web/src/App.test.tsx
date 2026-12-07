@@ -20,6 +20,8 @@ const BRIEFING: Briefing = {
   question: "What's new?",
   since: "2026-11-22T06:00:00Z",
   scanned: 1,
+  title: "Rust 2.0 is out, sort of.",
+  summary: "A rumour, denied the same day.",
   digest: "A quiet day.",
   highlights: [{ headline: "Rust 2.0", detail: "Not really.", entry_ids: [42] }],
   sources: [{ id: 42, title: "T", feed: "This Week in Rust", url: "https://example.com/42" }],
@@ -58,13 +60,32 @@ test("shows the morning popup, then the day's briefings", async () => {
   expect(await screen.findByRole("dialog", { name: "New briefings" })).toBeTruthy();
   fireEvent.click(screen.getByText("Later"));
   expect(screen.queryByRole("dialog")).toBeNull();
+  expect(await screen.findByText("Rust 2.0 is out, sort of.")).toBeTruthy();
+});
+
+test("each card says what happened, with a short line under it", async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByText("Later"));
+  expect(await screen.findByText("Rust 2.0 is out, sort of.")).toBeTruthy();
+  expect(screen.getByText("A rumour, denied the same day.")).toBeTruthy();
+  expect(screen.queryByText("A quiet day.")).toBeNull();
+});
+
+test("a briefing from before titles shows its first headline and digest", async () => {
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.endsWith("api/days")) return new Response(JSON.stringify([DAY]));
+    return new Response(JSON.stringify([{ ...BRIEFING, title: "", summary: "" }]));
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByText("Later"));
   expect(await screen.findByText("Rust 2.0")).toBeTruthy();
+  expect(screen.getByText("A quiet day.")).toBeTruthy();
 });
 
 test("opening a briefing marks it viewed and shows its highlights", async () => {
   render(<App />);
   fireEvent.click(await screen.findByText("Later"));
-  const card = (await screen.findByText("Rust 2.0")).closest(".card");
+  const card = (await screen.findByText("Rust 2.0 is out, sort of.")).closest(".card");
   if (!card) throw new Error("no card");
   fireEvent.pointerDown(card, { clientX: 10, clientY: 10 });
   fireEvent.pointerUp(card, { clientX: 10, clientY: 10 });
@@ -75,7 +96,7 @@ test("opening a briefing marks it viewed and shows its highlights", async () => 
 test("swiping right marks it read, with an undo", async () => {
   render(<App />);
   fireEvent.click(await screen.findByText("Later"));
-  const card = (await screen.findByText("Rust 2.0")).closest(".card");
+  const card = (await screen.findByText("Rust 2.0 is out, sort of.")).closest(".card");
   if (!card) throw new Error("no card");
   fireEvent.pointerDown(card, { clientX: 10, clientY: 10 });
   fireEvent.pointerUp(card, { clientX: 200, clientY: 12 });
@@ -119,7 +140,7 @@ test("a new morning arriving while the app is open shows the popup", async () =>
       : new Response(JSON.stringify([{ ...BRIEFING, status: "finished" }])),
   );
   render(<App />);
-  expect(await screen.findByText("Rust 2.0")).toBeTruthy();
+  expect(await screen.findByText("Rust 2.0 is out, sort of.")).toBeTruthy();
   expect(screen.queryByRole("dialog")).toBeNull();
   // 07:00: a new day lands, and the app is brought back on screen.
   days = [{ ...DAY, day: "2026-11-24" }, read];

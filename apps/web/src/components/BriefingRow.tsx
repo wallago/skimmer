@@ -1,5 +1,5 @@
 import { type PointerEvent, useRef, useState } from "react";
-import type { Briefing } from "../api";
+import { type Briefing, titleOf } from "../api";
 import { type SwipeAction, swipeAction } from "../swipe";
 
 /** One briefing in the day's list: tap to open, swipe right to read, left for later. */
@@ -14,7 +14,6 @@ export function BriefingRow({
 }) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const [dx, setDx] = useState(0);
-  const first = briefing.highlights[0];
 
   const down = (event: PointerEvent) => {
     start.current = { x: event.clientX, y: event.clientY };
@@ -55,8 +54,8 @@ export function BriefingRow({
         <span className="dot" />
         <span className="body">
           <span className="topic">{briefing.topic}</span>
-          <span className="head">{first?.headline ?? briefing.question}</span>
-          <span className="prev">{briefing.digest}</span>
+          <span className="head">{titleOf(briefing)}</span>
+          <span className="prev">{briefing.summary || briefing.digest}</span>
         </span>
       </button>
     </li>

@@ -10,6 +10,8 @@ function briefing(id: number, status: Status = "unread", topic = "rust"): Briefi
     question: "What's new?",
     since: "2026-11-24T06:00:00Z",
     scanned: 3,
+    title: "",
+    summary: "",
     digest: "A quiet day.",
     highlights: [{ headline: `Headline ${id}`, detail: "", entry_ids: [] }],
     sources: [],
@@ -74,6 +76,12 @@ test("posts one quiet notification per unread briefing", async () => {
     "rust",
     expect.objectContaining({ silent: true }),
   );
+});
+
+test("says what happened when the briefing has a title", async () => {
+  const reg = notifier();
+  await showUnread([{ ...briefing(1), title: "Rust 2.0 shipped." }], reg);
+  expect(reg.shown.get("briefing:1")).toMatchObject({ body: "Rust 2.0 shipped." });
 });
 
 test("closes the notification of an opened briefing, and leaves others' alone", async () => {

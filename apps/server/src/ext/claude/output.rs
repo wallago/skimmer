@@ -35,6 +35,10 @@ impl Highlight {
 /// Claude's read on one topic's window.
 #[derive(Deserialize, Debug)]
 pub(crate) struct Analysis {
+    /// What happened, in one or two sentences: the card's title.
+    title: String,
+    /// One short line under the title.
+    summary: String,
     /// Prose synthesis of the whole window.
     digest: String,
     /// The individual items worth surfacing.
@@ -42,6 +46,16 @@ pub(crate) struct Analysis {
 }
 
 impl Analysis {
+    /// What happened, in one or two sentences.
+    pub(crate) fn get_title(&self) -> &str {
+        &self.title
+    }
+
+    /// The short line under the title.
+    pub(crate) fn get_summary(&self) -> &str {
+        &self.summary
+    }
+
     /// The items worth surfacing.
     pub(crate) fn get_highlights(&self) -> &[Highlight] {
         &self.highlights
@@ -59,6 +73,14 @@ pub(super) fn briefing_schema() -> serde_json::Value {
     serde_json::json!({
         "type": "object",
         "properties": {
+            "title": {
+                "type": "string",
+                "description": "One or two plain sentences saying what happened in this window, so the reader gets the news without opening the briefing. No topic name, no preamble."
+            },
+            "summary": {
+                "type": "string",
+                "description": "One short sentence under the title: why it matters, or what else happened. At most 25 words."
+            },
             "digest": {
                 "type": "string",
                 "description": "Two or three paragraphs of synthesis: themes, what's new, what's noise."
@@ -81,7 +103,7 @@ pub(super) fn briefing_schema() -> serde_json::Value {
                 }
             }
         },
-        "required": ["digest", "highlights"],
+        "required": ["title", "summary", "digest", "highlights"],
         "additionalProperties": false
     })
 }
@@ -95,6 +117,8 @@ mod tests {
     /// The analysis Claude is asked to produce, as it arrives — a JSON string
     /// inside the response's text block.
     const ANALYSIS: &str = r#"{
+        "title": "Rust 2.0 is out.",
+        "summary": "Not really.",
         "digest": "A quiet day.",
         "highlights": [
             {"headline": "Rust 2.0", "detail": "Not really.", "entry_ids": [42]}
@@ -112,6 +136,8 @@ mod tests {
                 entry_ids: vec![42],
             }]
         );
+        assert_eq!(analysis.get_title(), "Rust 2.0 is out.");
+        assert_eq!(analysis.get_summary(), "Not really.");
         assert_eq!(analysis.get_digest(), "A quiet day.");
         let highlight = analysis.get_highlights().first().unwrap();
         assert_eq!(highlight.get_entry_ids(), [42]);
@@ -124,6 +150,9 @@ mod tests {
         let validator = jsonschema::validator_for(&briefing_schema()).unwrap();
         assert!(validator.is_valid(&serde_json::from_str(ANALYSIS).unwrap()));
         assert!(!validator.is_valid(&json!({"digest": "d"})));
-        assert!(!validator.is_valid(&json!({"digest": "d", "highlights": [], "extra": 1})));
+        assert!(!validator.is_valid(&json!({"digest": "d", "highlights": []})));
+        assert!(!validator.is_valid(
+            &json!({"title": "t", "summary": "s", "digest": "d", "highlights": [], "extra": 1})
+        ));
     }
 }
