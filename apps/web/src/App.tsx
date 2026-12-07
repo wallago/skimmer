@@ -77,6 +77,8 @@ export function App() {
   const [undo, setUndo] = useState<Undo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Each refresh pays for a Claude call per topic: ask first, so a stray tap costs nothing.
+  const [confirmRefresh, setConfirmRefresh] = useState(false);
   // Bumped by the auto sync: the effects below fetch again on each bump.
   const [tick, setTick] = useState(0);
   const bump = useCallback(() => setTick((t) => t + 1), []);
@@ -140,6 +142,7 @@ export function App() {
   }, [refreshing, bump]);
 
   const refreshNow = async () => {
+    setConfirmRefresh(false);
     setError(null);
     setRefreshing(true);
     try {
@@ -229,7 +232,7 @@ export function App() {
           >
             Usage
           </button>
-          <button type="button" disabled={refreshing} onClick={() => void refreshNow()}>
+          <button type="button" disabled={refreshing} onClick={() => setConfirmRefresh(true)}>
             {refreshing ? "Refreshing…" : "Refresh"}
           </button>
         </nav>
@@ -304,6 +307,23 @@ export function App() {
           >
             Undo
           </button>
+        </div>
+      )}
+      {confirmRefresh && (
+        <div className="backdrop">
+          <div className="dialog" role="dialog" aria-label="Refresh now?">
+            <h2>Refresh now?</h2>
+            <p>This briefs every topic now, with one paid Claude call for each.</p>
+            <div className="buttons">
+              <button type="button" onClick={() => setConfirmRefresh(false)}>
+                No
+              </button>
+              <span className="grow" />
+              <button type="button" className="primary" onClick={() => void refreshNow()}>
+                Yes, refresh
+              </button>
+            </div>
+          </div>
         </div>
       )}
       {popup && (

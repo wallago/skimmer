@@ -127,6 +127,7 @@ test("refresh briefs every topic now, then fetches what it wrote", async () => {
   render(<App />);
   fireEvent.click(await screen.findByText("Later"));
   fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Yes, refresh" }));
   const busy = await screen.findByRole("button", { name: "Refreshing…" });
   expect((busy as HTMLButtonElement).disabled).toBe(true);
   expect(posts).toEqual(["/api/refresh"]);
@@ -135,4 +136,24 @@ test("refresh briefs every topic now, then fetches what it wrote", async () => {
   await act(() => vi.advanceTimersByTimeAsync(3_000));
   expect(await screen.findByRole("button", { name: "Refresh" })).toBeTruthy();
   vi.useRealTimers();
+});
+
+test("refresh asks first, and No starts nothing", async () => {
+  const posts: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.endsWith("api/refresh")) {
+      if (init?.method === "POST") posts.push(url);
+      return new Response(JSON.stringify({ running: false, finished_at: null, error: null }));
+    }
+    if (url.endsWith("api/days")) return new Response(JSON.stringify([DAY]));
+    return new Response(JSON.stringify([BRIEFING]));
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByText("Later"));
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  expect(await screen.findByRole("dialog", { name: "Refresh now?" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "No" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
+  expect(posts).toEqual([]);
 });
