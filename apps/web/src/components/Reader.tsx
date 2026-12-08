@@ -1,5 +1,5 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import type { Briefing } from "../api";
+import { type Briefing, titleOf } from "../api";
 import { swipeAction } from "../swipe";
 
 /** How long the slide out takes: matches `.reader`'s transition in `index.css`. */
@@ -65,6 +65,8 @@ export function Reader({
   };
 
   const source = (id: number) => briefing.sources.find((s) => s.id === id);
+  // An empty digest would show as an empty box.
+  const paragraphs = briefing.digest.split("\n\n").filter((p) => p.trim());
 
   return (
     <article
@@ -86,13 +88,14 @@ export function Reader({
       <p className="topic">
         {briefing.topic} · {briefing.day}
       </p>
-      <h1>{briefing.question}</h1>
-      {briefing.digest.split("\n\n").map((paragraph) => (
+      <h1>{titleOf(briefing)}</h1>
+      {briefing.summary && <p className="lede">{briefing.summary}</p>}
+      {paragraphs.map((paragraph) => (
         <p className="digest" key={paragraph}>
           {paragraph}
         </p>
       ))}
-      <h2>Highlights</h2>
+      {briefing.highlights.length > 0 && <h2>Highlights</h2>}
       <ul>
         {briefing.highlights.map((h) => (
           <li className="hl" key={h.headline}>
