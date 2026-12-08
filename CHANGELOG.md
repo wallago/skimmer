@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1 - 2026-12-08
+
+### 🐛 Bug Fixes
+
+- *(web)* Lead the reader with the briefing's title, not its question  by @wallago in [#45](https://github.com/wallago/skimmer/pull/45)
+
+
+**Full Changelog**: https://github.com/wallago/skimmer/compare/v0.2.0...v0.2.1
+
 ## 0.2.0 - 2026-12-08
 
 ### 🚀 Features
@@ -40,8 +49,8 @@
 
 
 ## New Contributors
-* @wallago made their first contribution in [#42](https://github.com/wallago/skimmer/pull/42)
-* @dependabot[bot] made their first contribution in [#30](https://github.com/wallago/skimmer/pull/30)
+* @wallago made their first contribution in [#43](https://github.com/wallago/skimmer/pull/43)
+* @dependabot[bot] made their first contribution in [#41](https://github.com/wallago/skimmer/pull/41)
 
 **Full Changelog**: https://github.com/wallago/skimmer/compare/v0.1.0...v0.2.0
 
