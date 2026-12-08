@@ -218,6 +218,16 @@ Tests are unit tests next to the code, with [wiremock](https://docs.rs/wiremock)
 Miniflux and fixtures under `apps/server/tests/fixtures/`. Commits follow Conventional Commits (`just
 commits` checks them) and the changelog is generated with git-cliff.
 
+A release takes two commands, with a PR between them, both from `nix develop` on an up-to-date
+`main`:
+
+```sh
+just release 0.2.0          # release/v0.2.0: bumps the versions, writes CHANGELOG.md, opens the PR
+just release-publish 0.2.0  # once that PR is merged: tags main and creates the GitHub release
+```
+
+The tag starts `cd.yml`, which attaches the binaries and the signed APK to the release.
+
 ## License
 
 Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.

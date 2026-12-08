@@ -3,7 +3,6 @@
 [default.extend-words]
 # Whitelist false positives: format is word = "word"
 # Example:
-# ratatui = "ratatui"
 # kubernetes = "kubernetes"
 
 [files]

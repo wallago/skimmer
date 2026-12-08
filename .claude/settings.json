@@ -13,7 +13,6 @@
   "effortLevel": "high",
   "permissions": {
     "defaultMode": "manual",
-    "defaultMode": "manual",
     "allow": [
       "Bash(nix flake check*)",
       "Bash(nix eval*)",
@@ -37,10 +36,26 @@
       "Bash(typos*)",
       "Bash(committed*)",
       "Bash(git cliff*)",
-      "Bash(jj status*)",
-      "Bash(jj log*)",
-      "Bash(jj diff*)",
-      "Bash(jj show*)"
+      "Bash(cargo doc*)",
+      "Bash(pnpm install*)",
+      "Bash(pnpm exec tsc*)",
+      "Bash(pnpm exec vitest run*)",
+      "Bash(pnpm exec biome*)",
+      "Bash(pnpm exec vite build*)",
+      "Bash(pnpm list*)",
+      "Bash(pnpm why*)",
+      "Bash(editorconfig-checker*)",
+      "Bash(lychee*)",
+      "Bash(actionlint*)",
+      "Bash(git status*)",
+      "Bash(git log*)",
+      "Bash(git diff*)",
+      "Bash(git show*)"
+    ],
+    "deny": [
+      "Bash(git push*)",
+      "Read(./.env)",
+      "Read(./.env.*)"
     ]
   }
 }

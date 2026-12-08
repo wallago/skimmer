@@ -1,3 +1,5 @@
+# Runs on the tag `just release-publish` creates: the GitHub release and its
+# notes already exist, so this only adds what it builds to it.
 name: CD
 on:
   push:
@@ -80,48 +82,15 @@ jobs:
           rm -f private.key
           printf '%s' "$GPG_PASSPHRASE" | gpg --pinentry-mode=loopback \
             --passphrase-fd 0 --detach-sign "$archive"
-      - name: Upload the build artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ env.BIN_NAME }}-${{ matrix.target }}
-          path: ${{ env.BIN_NAME }}-${{ env.RELEASE_VERSION }}-${{ matrix.target }}.tar.gz*
-          if-no-files-found: error
-  release:
-    name: Publish the GitHub release
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout the repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Download the build artifacts
-        uses: actions/download-artifact@v8
-        with:
-          pattern: ${{ env.BIN_NAME }}-*
-          merge-multiple: true
-      - name: Generate a changelog
-        uses: orhun/git-cliff-action@v4
-        id: git-cliff
-        with:
-          args: --latest --github-repo ${{ github.repository }}
+      - name: Attach them to the release
+        shell: bash
         env:
-          OUTPUT: CHANGES.md
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Upload the release assets
-        uses: svenstaro/upload-release-action@v2
-        with:
-          file: ${{ env.BIN_NAME }}-*.tar.gz*
-          file_glob: true
-          overwrite: true
-          tag: ${{ github.ref }}
-          release_name: Release ${{ github.ref_name }}
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          body: ${{ steps.git-cliff.outputs.content }}
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" "$BIN_NAME-$RELEASE_VERSION-${{ matrix.target }}".tar.gz* --clobber
   publish-crates-io:
     name: Publish on crates.io
-    needs: release
+    needs: build
     # Prerelease tags (v1.2.3-alpha.1) stay off crates.io.
     if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
@@ -137,7 +106,6 @@ jobs:
         run: cargo publish --locked
   android:
     name: Android APK
-    needs: release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the repository

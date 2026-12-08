@@ -110,6 +110,15 @@
 
               # crate deps
             ];
+
+            # ── Editor and release tooling, dev shell only ───────────
+            # `gh` is what `just release` opens the PR and the release with.
+            devTools = with pkgs; [
+              rust-analyzer
+              gh
+              claude
+              nodejs
+            ];
           in
           {
             # ── Packages ──────────────────────────────────────────────
@@ -167,14 +176,7 @@
                 in
                 pkgs.mkShell {
                   PROJECT_BANNER = pkgs.lib.getExe banner;
-                  buildInputs =
-                    ciTools
-                    ++ (with pkgs; [
-                      rust-analyzer
-                      just
-                      claude
-                      nodejs
-                    ]);
+                  buildInputs = ciTools ++ devTools;
                 };
 
               # ── CI Shell (nix develop .#ci) ──────────────────────────
