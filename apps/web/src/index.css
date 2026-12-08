@@ -312,7 +312,13 @@ li.row {
   background: none;
   border: 0;
   color: var(--accent);
-  padding: 8px 0;
+  /* Below the Android status bar, which the Tauri app draws under. */
+  padding: max(8px, env(safe-area-inset-top)) 0 8px;
+}
+
+.lede {
+  color: var(--muted);
+  margin: 0 0 12px;
 }
 
 .digest {

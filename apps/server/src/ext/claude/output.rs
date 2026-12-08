@@ -79,7 +79,7 @@ pub(super) fn briefing_schema() -> serde_json::Value {
             },
             "summary": {
                 "type": "string",
-                "description": "One short sentence under the title: why it matters, or what else happened. At most 25 words."
+                "description": "One short sentence under the title that adds something the title does not say: why it matters, or what else happened. Never restate the title. At most 25 words."
             },
             "digest": {
                 "type": "string",

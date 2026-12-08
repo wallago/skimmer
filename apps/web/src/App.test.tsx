@@ -93,6 +93,46 @@ test("opening a briefing marks it viewed and shows its highlights", async () => 
   expect(puts).toEqual(['/api/briefings/1/status {"status":"viewed"}']);
 });
 
+test("the reader leads with the card's title and short line, not the question", async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByText("Later"));
+  fireEvent.click(await screen.findByRole("button", { name: /Rust 2\.0/ }));
+  const heading = await screen.findByRole("heading", { level: 1 });
+  expect(heading.textContent).toBe("Rust 2.0 is out, sort of.");
+  expect(screen.getByText("A rumour, denied the same day.")).toBeTruthy();
+  expect(screen.queryByText("What's new?")).toBeNull();
+});
+
+test("an empty briefing opens without an empty box or highlights heading", async () => {
+  const empty = { ...BRIEFING, title: "", summary: "", digest: "", highlights: [] };
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PUT") return new Response(JSON.stringify({ ...empty, status: "viewed" }));
+    if (url.endsWith("api/days")) return new Response(JSON.stringify([DAY]));
+    return new Response(JSON.stringify([empty]));
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByText("Later"));
+  fireEvent.click(await screen.findByRole("button", { name: /What's new\?/ }));
+  const heading = await screen.findByRole("heading", { level: 1 });
+  expect(heading.textContent).toBe("What's new?");
+  expect(screen.queryByRole("heading", { name: "Highlights" })).toBeNull();
+  expect(document.querySelector(".digest")).toBeNull();
+});
+
+test("a failed fetch's error goes away once a sync works again", async () => {
+  let offline = true;
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (offline) throw new TypeError("Failed to fetch");
+    return new Response(JSON.stringify(url.endsWith("api/days") ? [DAY] : [BRIEFING]));
+  });
+  render(<App />);
+  expect(await screen.findByText("TypeError: Failed to fetch")).toBeTruthy();
+  offline = false;
+  fireEvent(window, new Event("online"));
+  expect(await screen.findByRole("dialog", { name: "New briefings" })).toBeTruthy();
+  expect(screen.queryByText("TypeError: Failed to fetch")).toBeNull();
+});
+
 test("swiping right marks it read, with an undo", async () => {
   render(<App />);
   fireEvent.click(await screen.findByText("Later"));

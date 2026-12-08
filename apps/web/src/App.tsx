@@ -80,6 +80,8 @@ export function App() {
   const [popup, setPopup] = useState(false);
   const [undo, setUndo] = useState<Undo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Why the last sync failed, offline say; cleared by the next one that works.
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   // Each refresh pays for a Claude call per topic: ask first, so a stray tap costs nothing.
   const [confirmRefresh, setConfirmRefresh] = useState(false);
@@ -94,6 +96,8 @@ export function App() {
 
   const refreshDays = useCallback(async () => {
     const fresh = await getDays();
+    // The server answered: an earlier failed sync is over.
+    setSyncError(null);
     setDays(fresh);
     // The newest day's briefings: the ones the notifications are for.
     const newest = fresh[0] ? await getDay(fresh[0].day) : [];
@@ -117,7 +121,7 @@ export function App() {
           setDay((d) => d ?? newest.day);
         }
       })
-      .catch((e: unknown) => setError(String(e)));
+      .catch((e: unknown) => setSyncError(String(e)));
   }, [refreshDays, tick, native, server]);
 
   // A run already going on start, the daily one say, shows as one.
@@ -172,7 +176,7 @@ export function App() {
   useEffect(() => {
     void tick;
     if (native && !server) return;
-    if (day) getDay(day).then(setBriefings, (e: unknown) => setError(String(e)));
+    if (day) getDay(day).then(setBriefings, (e: unknown) => setSyncError(String(e)));
   }, [day, tick, native, server]);
 
   const change = useCallback(
@@ -211,6 +215,7 @@ export function App() {
     setServer(url);
     setEditServer(false);
     setError(null);
+    setSyncError(null);
     setDays([]);
     setDay(null);
     setBriefings([]);
@@ -262,7 +267,7 @@ export function App() {
         </nav>
       </header>
       <main>
-        {error && <p className="status error">{error}</p>}
+        {(error ?? syncError) && <p className="status error">{error ?? syncError}</p>}
         {page === "usage" ? (
           <>
             <Usage days={days} />
