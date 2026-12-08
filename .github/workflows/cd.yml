@@ -130,11 +130,14 @@ jobs:
       - name: Write the signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "::error::no ANDROID_KEYSTORE_BASE64 secret: run just web::android-keystore"
-            exit 1
-          fi
+          for secret in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD; do
+            if [ -z "${!secret}" ]; then
+              echo "::error::no $secret secret: run just web::android-keystore"
+              exit 1
+            fi
+          done
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
       - name: Build and sign the APK
         env:

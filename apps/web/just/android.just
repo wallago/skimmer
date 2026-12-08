@@ -28,6 +28,8 @@ apk OUT=".": install
     keystore="${ANDROID_KEYSTORE:-$HOME/.config/android-keys/skimmer.jks}"
     test -f "$keystore" || fail "no key at $keystore: run \`just web::android-keystore\` first"
     if [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ]; then
+        # No terminal to ask on (CI): `read` would fail without a word.
+        test -t 0 || fail "no ANDROID_KEYSTORE_PASSWORD, and no terminal to ask for it on"
         read -rsp "Password of $keystore: " ANDROID_KEYSTORE_PASSWORD
         echo
         export ANDROID_KEYSTORE_PASSWORD
