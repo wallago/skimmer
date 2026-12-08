@@ -196,3 +196,22 @@ test("refresh asks first, and No starts nothing", async () => {
   expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
   expect(posts).toEqual([]);
 });
+
+test("the Tauri app asks where the server is before fetching", async () => {
+  const fetched: string[] = [];
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  vi.stubGlobal("fetch", async (url: string) => {
+    fetched.push(url);
+    return new Response(JSON.stringify(url.endsWith("api/days") ? [DAY] : [BRIEFING]));
+  });
+  render(<App />);
+  expect(screen.getByRole("dialog", { name: "Server" })).toBeTruthy();
+  expect(fetched).toEqual([]);
+
+  fireEvent.change(screen.getByRole("textbox"), {
+    target: { value: "https://skimmer.example.com" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("dialog", { name: "New briefings" })).toBeTruthy();
+  expect(fetched).toContain("https://skimmer.example.com/api/days");
+});

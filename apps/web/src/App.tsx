@@ -5,16 +5,20 @@ import {
   getDay,
   getDays,
   getRefresh,
+  isNative,
   type Status,
+  serverUrl,
+  setServerUrl,
   setStatus,
   startRefresh,
   unreadCount,
 } from "./api";
-import { updateBadge } from "./badge";
 import { BriefingRow } from "./components/BriefingRow";
 import { NotifyRow } from "./components/NotifyRow";
 import { Reader } from "./components/Reader";
+import { ServerForm } from "./components/ServerForm";
 import { Usage } from "./components/Usage";
+import { updateUnread } from "./notify";
 import type { SwipeAction } from "./swipe";
 
 /** How often the app checks for new briefings on its own while it's on screen. */
@@ -79,6 +83,10 @@ export function App() {
   const [refreshing, setRefreshing] = useState(false);
   // Each refresh pays for a Claude call per topic: ask first, so a stray tap costs nothing.
   const [confirmRefresh, setConfirmRefresh] = useState(false);
+  const native = isNative();
+  const [server, setServer] = useState(serverUrl);
+  // The Tauri app can't fetch anything until it knows where the server is.
+  const [editServer, setEditServer] = useState(native && !server);
   // Bumped by the auto sync: the effects below fetch again on each bump.
   const [tick, setTick] = useState(0);
   const bump = useCallback(() => setTick((t) => t + 1), []);
@@ -89,13 +97,14 @@ export function App() {
     setDays(fresh);
     // The newest day's briefings: the ones the notifications are for.
     const newest = fresh[0] ? await getDay(fresh[0].day) : [];
-    void updateBadge(unreadCount(fresh), newest);
+    void updateUnread(newest);
     return fresh;
   }, []);
 
   // `tick` is read so the effect runs again on each auto sync.
   useEffect(() => {
     void tick;
+    if (native && !server) return;
     refreshDays()
       .then((fresh) => {
         const newest = fresh[0];
@@ -109,17 +118,18 @@ export function App() {
         }
       })
       .catch((e: unknown) => setError(String(e)));
-  }, [refreshDays, tick]);
+  }, [refreshDays, tick, native, server]);
 
   // A run already going on start, the daily one say, shows as one.
   useEffect(() => {
+    if (native && !server) return;
     getRefresh().then(
       (r) => setRefreshing(r.running),
       () => {
         // An older server without refresh: the button just starts one.
       },
     );
-  }, []);
+  }, [native, server]);
 
   // While a run is going, ask every few seconds; once it's over, fetch what it wrote.
   useEffect(() => {
@@ -161,8 +171,9 @@ export function App() {
 
   useEffect(() => {
     void tick;
+    if (native && !server) return;
     if (day) getDay(day).then(setBriefings, (e: unknown) => setError(String(e)));
-  }, [day, tick]);
+  }, [day, tick, native, server]);
 
   const change = useCallback(
     async (id: number, status: Status, text?: string) => {
@@ -193,6 +204,17 @@ export function App() {
   const closePopup = () => {
     setPopup(false);
     if (day) rememberPopup(day);
+  };
+
+  const saveServer = (url: string) => {
+    setServerUrl(url);
+    setServer(url);
+    setEditServer(false);
+    setError(null);
+    setDays([]);
+    setDay(null);
+    setBriefings([]);
+    bump();
   };
 
   const current = briefings.find((b) => b.id === open);
@@ -242,7 +264,16 @@ export function App() {
       <main>
         {error && <p className="status error">{error}</p>}
         {page === "usage" ? (
-          <Usage days={days} />
+          <>
+            <Usage days={days} />
+            {native && (
+              <p className="notify">
+                <button type="button" onClick={() => setEditServer(true)}>
+                  Server: {server}
+                </button>
+              </p>
+            )}
+          </>
         ) : (
           <>
             <div className="days">
@@ -293,7 +324,7 @@ export function App() {
                 ))}
               </ul>
             )}
-            <NotifyRow onNotify={bump} />
+            {native && <NotifyRow onNotify={bump} />}
           </>
         )}
       </main>
@@ -310,6 +341,14 @@ export function App() {
             Undo
           </button>
         </div>
+      )}
+      {editServer && (
+        <ServerForm
+          server={server}
+          native={native}
+          onSave={saveServer}
+          {...(server ? { onClose: () => setEditServer(false) } : {})}
+        />
       )}
       {confirmRefresh && (
         <div className="backdrop">

@@ -73,25 +73,27 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 skimmer reads the entries a Miniflux server collected, asks Claude for one
 briefing per topic per day, saves them in SQLite, and serves them to a phone
-PWA. Each app has its own folder, its own `justfile` and its own checks. The
+app. Each app has its own folder, its own `justfile` and its own checks. The
 root `justfile` loads each one as a module, and `just ci` runs every app's
 `ci` after the repo-wide checks.
 
 - `apps/server/`: the `skimmer` binary (daily run and `skimmer serve`); its
   recipes run as `server::<recipe>`.
-- `apps/web/`: Vite + React + TypeScript PWA, pnpm; its recipes run as
-  `web::<recipe>`. `skimmer serve` serves its `dist/` at `/` from `[web] dir`.
+- `apps/web/`: Vite + React + TypeScript web app, pnpm, wrapped in a Tauri 2 app
+  (`src-tauri/`, its own Cargo workspace) for desktop and Android; its recipes run
+  as `web::<recipe>`. `skimmer serve` serves its `dist/` at `/` from `[web] dir`.
 
 ## Layout
 
-- `flake.nix`: dev shell (`nix develop`) and the lean CI shell (`nix develop .#ci`). Tools the checks run go in `ciTools`, editor-only ones in `devTools`. The package and the NixOS / home-manager modules come from `nix/`.
+- `flake.nix`: dev shell (`nix develop`), the lean CI shell (`nix develop .#ci`) and the Android shell (`nix develop .#android`: SDK, NDK, JDK for `just web::apk`). Tools the checks run go in `ciTools`, editor-only ones in `devTools`. The package and the NixOS / home-manager modules come from `nix/`.
 - `apps/server/src/main.rs`, `lib.rs`: parse `Args`, then either the daily run (`app/`) or `serve` (`server/`).
 - `apps/server/src/app/`: one briefing per topic: fetch from Miniflux (`ext/rss.rs`), ask Claude (`ext/claude/`), save the briefing and the topic's last run in the store (`store.rs`, SQLite with `PRAGMA user_version` migrations). Nothing else is written to disk.
-- `apps/server/src/server/`: axum routes under `/api` (`briefings.rs`) and the built web app (`web.rs`).
+- `apps/server/src/server/`: axum routes under `/api` (`briefings.rs`) and the built web app (`web.rs`); `mod.rs` lets the Tauri app's origins call the API (CORS).
 - `apps/server/src/config/`: `Config`, read from TOML; one table per component, each listed in `config.example.toml`.
 - `apps/server/src/error.rs`: the crate's one `Error` enum.
 - `apps/server/tests/fixtures/`: files the unit tests load.
-- `apps/web/src/`: the PWA; `api.ts` talks to `/api`, `App.tsx` is the page, `badge.ts` puts the unread count on the icon and shows the notifications, `sw.ts` is the service worker.
+- `apps/web/src/`: the web app; `api.ts` talks to `/api` on the server's URL (kept in `localStorage`; empty: the site the page came from; required in the Tauri app), `App.tsx` is the page, `notify.ts` posts one quiet notification per unread briefing (Android's launcher counts them on the icon) through the notification plugin's global API (`withGlobalTauri`), only in the Tauri app. `public/sw.js` only unregisters the service worker of the old PWA.
+- `.github/workflows/cd.yml`: on a `v*` tag, builds the binaries, publishes the release, then builds the signed APK (`just web::apk`, needs the `ANDROID_KEYSTORE_*` secrets) and attaches it.
 - `.github/workflows/ci.yml`: one job per `just ci` recipe, each run in the flake's CI shell, plus coverage, the Nix flake check, the commit-format check, the cross build and MSRV.
 
 ## Rules
@@ -128,8 +130,6 @@ recipe.
   class name or test id.
 - Dependencies are locked in `pnpm-lock.yaml`; add one with `pnpm add`, and say
   what it buys before pulling it in.
-- The service worker only runs from a production build: check offline
-  behaviour with `vite build` then `vite preview`, never the dev server.
 - `editorconfig-checker` holds every file to `.editorconfig`: indentation, final newline, no trailing spaces.
 - `typos` runs over the repo. Add a real term to `typos.toml` rather than rewording around it.
 - Every link in Markdown is checked. A placeholder URL fails the gate.
@@ -139,7 +139,8 @@ recipe.
 
 `just ci` green is the bar. Say which recipes ran when reporting a change.
 
-The gate can't check the phone UI or the live services: for the PWA, run
-`skimmer serve` on a seeded database and look at it at phone width. Miniflux
+The gate can't check the phone UI or the live services: run `skimmer serve`
+on a seeded database and look at it at phone width, or in the app with
+`just web::tauri-dev`. Miniflux
 is stood in for by wiremock in the tests; a real Claude call needs
 `--dry-run` off and an API key.

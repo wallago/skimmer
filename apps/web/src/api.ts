@@ -56,9 +56,42 @@ export function titleOf(briefing: Briefing): string {
   return briefing.title || (briefing.highlights[0]?.headline ?? briefing.question);
 }
 
+/** Where the server's URL is kept on this device. */
+const SERVER_KEY = "skimmer.server";
+
+/** In the Tauri app, whose page `skimmer serve` doesn't serve: the URL is required there. */
+export function isNative(): boolean {
+  return "__TAURI_INTERNALS__" in window;
+}
+
+/** The server's URL; empty means the site this page came from. */
+export function serverUrl(): string {
+  try {
+    return localStorage.getItem(SERVER_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** Saves the server's URL; empty goes back to the site this page came from. */
+export function setServerUrl(url: string): void {
+  try {
+    if (url) localStorage.setItem(SERVER_KEY, url);
+    else localStorage.removeItem(SERVER_KEY);
+  } catch {
+    // Private window: the URL lasts until the page closes.
+  }
+}
+
+/** What API paths are relative to: the saved server, else this site. */
+function base(): string {
+  const server = serverUrl().replace(/\/+$/, "");
+  return server ? `${server}/` : import.meta.env.BASE_URL;
+}
+
 /** Fetches `path` as JSON, throwing on a non-2xx answer. */
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${import.meta.env.BASE_URL}${path}`, init);
+  const response = await fetch(`${base()}${path}`, init);
   if (!response.ok) {
     throw new Error(`${init?.method ?? "GET"} ${path}: ${response.status}`);
   }
