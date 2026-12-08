@@ -3,7 +3,13 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use axum::{Router, http::StatusCode, routing::get, serve};
+use axum::{
+    Router,
+    http::{HeaderValue, Method, StatusCode, header},
+    routing::get,
+    serve,
+};
+use tower_http::cors::CorsLayer;
 
 use crate::{app::store::Store, config::Config, prelude::*};
 
@@ -50,6 +56,23 @@ async fn health() -> StatusCode {
     StatusCode::OK
 }
 
+/// Origins of the Tauri app's page: `tauri://localhost` on Linux and macOS,
+/// `http://tauri.localhost` on Android and Windows (`https` with
+/// `useHttpsScheme`). The browser build is served from here: same origin.
+const APP_ORIGINS: [&str; 3] = [
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+];
+
+/// Lets the Tauri app call the API from its own origin.
+fn cors() -> CorsLayer {
+    CorsLayer::new()
+        .allow_origin(APP_ORIGINS.map(HeaderValue::from_static))
+        .allow_methods([Method::GET, Method::POST, Method::PUT])
+        .allow_headers([header::CONTENT_TYPE])
+}
+
 /// Global server routes. With `web`, the web app in that folder answers
 /// every other path.
 fn routes(state: AppState, web: Option<&Path>) -> Router {
@@ -59,7 +82,10 @@ fn routes(state: AppState, web: Option<&Path>) -> Router {
     if let Some(dir) = web {
         router = router.merge(web::routes(dir));
     }
-    router.route("/health", get(health)).with_state(state)
+    router
+        .route("/health", get(health))
+        .layer(cors())
+        .with_state(state)
 }
 
 /// Start web services.
@@ -79,4 +105,52 @@ pub async fn start(args: &Args, config: &Config) -> Result<()> {
     tracing::info!("Server running on {}", listener.local_addr()?);
     let web = config.web.dir.as_deref();
     Ok(serve(listener, routes(state, web)).await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{body::Body, http::Request};
+    use chrono::NaiveDate;
+    use tower::ServiceExt;
+
+    use super::*;
+
+    /// A CORS preflight for `PUT /api/briefings/1/status` from `origin`.
+    async fn preflight(origin: &str) -> axum::response::Response {
+        let day = NaiveDate::from_ymd_opt(2026, 11, 23).unwrap();
+        let app = routes(
+            AppState::new(Store::sample(day), Args::default(), Config::default()),
+            None,
+        );
+        let request = Request::options("/api/briefings/1/status")
+            .header(header::ORIGIN, origin)
+            .header(header::ACCESS_CONTROL_REQUEST_METHOD, "PUT")
+            .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "content-type")
+            .body(Body::empty())
+            .unwrap();
+        app.oneshot(request).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn lets_the_tauri_app_call_the_api() {
+        for origin in APP_ORIGINS {
+            let response = preflight(origin).await;
+            assert_eq!(response.status(), StatusCode::OK, "{origin}");
+            assert_eq!(
+                response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+                origin,
+                "{origin}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn other_sites_get_no_cors_headers() {
+        let response = preflight("https://example.com").await;
+        assert!(
+            !response
+                .headers()
+                .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+        );
+    }
 }

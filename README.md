@@ -125,18 +125,19 @@ With `[web] dir` set to a built web app (`apps/web/dist`), `serve` also serves i
 
 ### The phone app (`apps/web/`)
 
-A React PWA scaffolded from praline's `web.react` and `web.pwa` templates, in wallago/todo's
-colours. Install it from the browser ("Add to Home Screen") and it opens offline.
+A React app scaffolded from praline's `web.react` and `web.tauri` templates, in wallago/todo's
+colours, wrapped in a Tauri 2 app for desktop and Android. Each release carries a signed APK; on
+first start the app asks for the URL of `skimmer serve`. `serve` still serves the same build to a
+browser at `/`, where the URL defaults to that site.
 
 - **Today:** a strip of days, unread / viewed / finished tiles, and one row per topic. Tap a row
   to read it (marks it viewed); scroll to its end to finish it. Swipe right to mark it read, left
   to keep it for later, with an undo.
 - **Morning popup:** the first time the app opens on a day with new briefings, or when they land
   while it is open. The app checks every 30 s while on screen, and on coming back to it.
-- **Icon badge:** the number of briefings not finished yet, where the browser supports it.
-- **Notifications:** after a tap on "Show new briefings as notifications", one quiet notification
-  per unread briefing of the newest day, closed once it is opened, as wallago/todo does for due
-  todos. On Android this is what badges the icon. They come from the app itself, not a push
+- **Notifications (app only):** after a tap on "Show new briefings as notifications", one quiet
+  notification per unread briefing of the newest day, closed once it is opened, as wallago/todo
+  does for due todos. On Android this is what badges the icon. They come from the app itself, not a push
   server, so they appear when the app runs, not at 07:00 sharp with the app closed.
 - **Usage:** tokens and cost per day, with the total.
 - **Refresh:** after a yes on "Refresh now?", since each topic is a paid Claude call, briefs every
@@ -145,7 +146,10 @@ colours. Install it from the browser ("Add to Home Screen") and it opens offline
 ```sh
 just web::dev      # Vite on :5173, /api proxied to a local `skimmer serve` on :3000
 just web::build    # apps/web/dist, for `[web] dir`
-just web::test     # vitest; `web::check`, `web::lint`, `web::fmt-check` too
+just web::test     # vitest and the Tauri crate's tests; `web::check`, `web::lint`, `web::fmt-check` too
+just web::tauri-dev                    # the app in a desktop window
+just web::android-keystore             # once: the key that signs every APK
+nix develop .#android -c just web::apk # a signed arm64 APK
 ```
 
 Logs go to stderr — plain under journald, timestamped otherwise. Default level is warnings and

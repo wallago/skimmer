@@ -10,7 +10,7 @@ use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
 /// Serves the built web app in `dir` at `/`. `assets/` file names carry a
 /// hash of their content, so browsers keep them for good; everything else
-/// (`index.html`, `sw.js`, the manifest) is checked again on each load, so a
+/// (`index.html`, `sw.js`) is checked again on each load, so a
 /// new build reaches them.
 pub(super) fn routes<S: Clone + Send + Sync + 'static>(dir: &Path) -> Router<S> {
     let assets = ServeDir::new(dir.join("assets"));

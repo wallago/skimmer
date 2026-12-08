@@ -24,6 +24,13 @@ dist/
 
 # NOTE: pnpm-lock.yaml is committed on purpose
 
+# ── Tauri ────────────────────────────────────────────────────
+# What `cargo tauri` generates from `tauri.conf.json`: schemas, and the
+# Android project
+**/src-tauri/gen/
+
+# NOTE: src-tauri/Cargo.lock is committed on purpose
+
 # ── Nix ──────────────────────────────────────────────────────
 # Build result symlinks (result, result-bin, result-1, …)
 /result

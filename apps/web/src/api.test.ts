@@ -1,8 +1,18 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { type Day, formatCost, formatTokens, setStatus, unreadCount } from "./api";
+import {
+  type Day,
+  formatCost,
+  formatTokens,
+  getDays,
+  serverUrl,
+  setServerUrl,
+  setStatus,
+  unreadCount,
+} from "./api";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 /** A day with the given counts and no spend. */
@@ -43,4 +53,19 @@ test("setStatus sends a PUT with the new status", async () => {
 test("a failed request throws", async () => {
   vi.stubGlobal("fetch", async () => new Response("{}", { status: 404 }));
   await expect(setStatus(9, "viewed")).rejects.toThrow("404");
+});
+
+test("calls the saved server, else this site", async () => {
+  const fetch = vi.fn(async () => new Response("[]"));
+  vi.stubGlobal("fetch", fetch);
+  await getDays();
+  expect(fetch).toHaveBeenLastCalledWith("/api/days", undefined);
+
+  setServerUrl("https://skimmer.example.com/");
+  expect(serverUrl()).toBe("https://skimmer.example.com/");
+  await getDays();
+  expect(fetch).toHaveBeenLastCalledWith("https://skimmer.example.com/api/days", undefined);
+
+  setServerUrl("");
+  expect(serverUrl()).toBe("");
 });
