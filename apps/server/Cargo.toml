@@ -25,7 +25,7 @@ clap = { version = "4.6.6", features = [
 dirs = "7.0.0"
 duration-str = "0.21.0"
 reqwest = { version = "0.13.4", features = ["query", "json"] }
-rusqlite = { version = "0.43", features = ["bundled", "chrono"] }
+rusqlite = { version = "0.44", features = ["bundled", "chrono"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 thiserror = "2.0.19"
@@ -38,7 +38,7 @@ url = "2.5.8"
 
 [dev-dependencies]
 http              = "1.5.0"
-jsonschema        = "0.64.1"
+jsonschema        = "0.65.0"
 pretty_assertions = "1.4.1"
 rstest            = "0.29"
 tower             = { version = "0.5", features = ["util"] }
