@@ -26,7 +26,7 @@ pub mod server;
 
 use prelude::*;
 
-use crate::app::{App, lock::RunLock};
+use crate::app::{brief, lock::RunLock};
 
 /// Runs `skimmer`.
 ///
@@ -51,8 +51,7 @@ pub async fn run(args: &Args) -> Result<()> {
         return Ok(());
     }
     let _lock = RunLock::take(config.database.clone())?;
-    let mut app = App::new(args, config).await?;
-    app.run().await
+    brief(args, config).await
 
     // TODO => Descid if keeping as aid
     // Debug related

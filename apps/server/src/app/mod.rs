@@ -8,7 +8,10 @@ use crate::{
         store::{Spend, Store},
         topic::Topic,
     },
-    ext::prelude::{Claude, Entry, Rss, Usage},
+    ext::{
+        ntfy::{self, Push},
+        prelude::{Claude, Entry, Rss, Usage},
+    },
     prelude::*,
 };
 
@@ -23,6 +26,31 @@ pub(crate) mod store;
 
 /// One run at a time.
 pub(crate) mod lock;
+
+/// Briefs every topic, as the daily run and a refresh from the web app do,
+/// and says on ntfy how it went: the topics briefed, or why the run failed.
+/// A dry run sends nothing.
+///
+/// # Errors
+///
+/// Returns the run's [`Error`]; a failed send is only logged.
+pub(crate) async fn brief(args: &Args, config: Config) -> Result<()> {
+    let push_to = config.ntfy.clone().filter(|_| !args.dry_run);
+    let outcome = match App::new(args, config).await {
+        Ok(mut app) => app.run().await,
+        Err(error) => Err(error),
+    };
+    if let Some(push_to) = push_to {
+        let push = match &outcome {
+            Ok(topics) => Push::briefed(topics),
+            Err(error) => Some(Push::failed(error)),
+        };
+        if let Some(push) = push {
+            ntfy::send(&push_to, &push).await;
+        }
+    }
+    outcome.map(|_| ())
+}
 
 /// What one web search costs, on top of the tokens its results add.
 const SEARCH_USD: f64 = 0.01;
@@ -67,8 +95,10 @@ impl App {
         })
     }
 
-    /// Briefs every topic.
-    pub(crate) async fn run(&mut self) -> Result<()> {
+    /// Briefs every topic, and hands back the names of those it wrote a
+    /// briefing for, sorted.
+    pub(crate) async fn run(&mut self) -> Result<Vec<String>> {
+        let mut briefed: Vec<String> = Vec::new();
         let mut read: Vec<i64> = Vec::new();
         let mut total_usage = Tokens {
             input: 0,
@@ -102,8 +132,10 @@ impl App {
                 };
                 self.store.add(&briefing, self.claude.get_model(), spend)?;
                 self.store.set_last_run(name)?;
+                briefed.push(name.clone());
             }
         }
+        briefed.sort();
         if !self.dry_run {
             tracing::info!("\nTotal entries scanned: {}", read.len());
             if let Some((in_rate, out_rate)) = self.claude.rates() {
@@ -123,7 +155,7 @@ impl App {
             }
             self.rss.mark_as_read(&read).await?;
         }
-        Ok(())
+        Ok(briefed)
     }
 
     /// Fetches the topic's entries since its last run, plus what a web
@@ -193,5 +225,69 @@ impl App {
             entries,
             searched,
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use wiremock::{
+        Mock, MockServer, ResponseTemplate,
+        matchers::{body_partial_json, method, path},
+    };
+
+    use super::*;
+
+    /// A config whose Miniflux answers 500 and whose ntfy is `ntfy`.
+    async fn broken_miniflux(ntfy: &MockServer) -> (MockServer, Config) {
+        let miniflux = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/feeds"))
+            .respond_with(ResponseTemplate::new(500))
+            .mount(&miniflux)
+            .await;
+        let database = std::env::temp_dir()
+            .join(format!("skimmer-brief-{}", std::process::id()))
+            .join("skimmer.db");
+        let (miniflux_url, ntfy_url) = (miniflux.uri(), ntfy.uri());
+        let config = toml::from_str(&format!(
+            "database = {database:?}\n\
+            [miniflux]\nurl = \"{miniflux_url}\"\nusername = \"u\"\npassword = \"p\"\n\
+            [ntfy]\nurl = \"{ntfy_url}\"\ntopic = \"skimmer\"\n"
+        ))
+        .unwrap();
+        (miniflux, config)
+    }
+
+    #[tokio::test]
+    async fn a_failed_run_is_pushed_and_still_fails() {
+        let ntfy = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(body_partial_json(serde_json::json!({
+                "topic": "skimmer",
+                "title": "Skimmer run failed",
+                "priority": 4,
+            })))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&ntfy)
+            .await;
+        let (_miniflux, config) = broken_miniflux(&ntfy).await;
+        assert!(brief(&Args::default(), config).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_dry_run_pushes_nothing() {
+        let ntfy = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(&ntfy)
+            .await;
+        let (_miniflux, config) = broken_miniflux(&ntfy).await;
+        let args = Args {
+            dry_run: true,
+            ..Args::default()
+        };
+        assert!(brief(&args, config).await.is_err());
     }
 }

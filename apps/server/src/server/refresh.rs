@@ -11,7 +11,7 @@ use super::{
     AppState,
     briefings::{ApiError, ApiResult},
 };
-use crate::app::{App, lock::RunLock};
+use crate::app::{brief, lock::RunLock};
 
 /// The routes, under `/api`.
 pub(super) fn routes() -> Router<AppState> {
@@ -60,10 +60,7 @@ async fn start(State(state): State<AppState>) -> Result<(StatusCode, Json<Refres
     // The run's futures hold the database connection across awaits, so they
     // aren't `Send`: drive them on a blocking thread instead of spawning them.
     tokio::task::spawn_blocking(move || {
-        let outcome = handle.block_on(async {
-            let mut app = App::new(&args, (*config).clone()).await?;
-            app.run().await
-        });
+        let outcome = handle.block_on(brief(&args, (*config).clone()));
         let error = outcome.err().map(|error| {
             tracing::error!("Refresh failed: {error}");
             error.to_string()
