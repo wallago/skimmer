@@ -22,6 +22,17 @@ password = "password"
 api_key = "key"
 model   = "claude-haiku-5-5"
 
+# Optional: push to an ntfy topic when a run ends: the topics briefed, or why
+# the run failed (louder). A run with nothing new sends nothing.
+[ntfy]
+url   = "https://ntfy.sh"
+topic = "skimmer"
+# File holding an access token (`tk_...`) that may write to the topic, e.g. a
+# sops-nix secret; or `token = "tk_..."`. Never commit the token.
+token_file = "/run/secrets/skimmer-ntfy"
+# Page opened when a push is tapped.
+click = "https://skimmer.example.com"
+
 [topic.rust]
 question = "What's going on interesting in the Rust world the past day?"
 feeds    = ["Reddit Rust", "This Week in Rust"]

@@ -83,6 +83,12 @@ in
           api_key = "sk-key";
           api_key_file = "./to/key/file";
         };
+        ntfy = {
+          url = "https://ntfy.example.com";
+          topic = "skimmer";
+          token_file = "/run/secrets/skimmer-ntfy";
+          click = "https://skimmer.example.com";
+        };
         topic = {
           rust = {
             question = "What's going on interesting in the Rust world the past day?";

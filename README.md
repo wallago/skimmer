@@ -76,12 +76,37 @@ interval = "7d"
 | `topic.<name>.web_search` | Optional, off by default. Also search the web for this topic; the pages Claude cites join the feed entries. Each search costs $0.01 plus the tokens of what it reads. |
 | `topic.<name>.max_searches` | Most web searches per run. Defaults to `3`. |
 | `topic.<name>.allowed_sites` | Optional. Sites the web search may use, e.g. `["blog.rust-lang.org"]`. Empty means any site. |
+| `ntfy.url` / `.topic` | Optional. ntfy server and topic the run pushes to; see [Push with ntfy](#push-with-ntfy). |
+| `ntfy.token` / `.token_file` | Optional. Access token (`tk_…`) that may write to the topic; the file wins. Neither: no token is sent. |
+| `ntfy.click` | Optional. Page opened when a push is tapped, e.g. the web app's URL. |
 
-Secret files are the reason `password_file` / `api_key_file` exist: point them at a sops-nix or
+Secret files are the reason `password_file` / `api_key_file` / `token_file` exist: point them at a sops-nix or
 systemd credential path and keep the key out of the config.
 
 One caveat on the template: the `categories` key on `[topic.bicycle]` is not implemented — only
 `feeds` selects feeds today.
+
+### Push with ntfy
+
+With an `[ntfy]` table, each run (the daily one or a refresh from the app) publishes to that
+topic when it ends:
+
+- **Briefings written:** "3 new briefings", naming the topics, at the default priority. A run
+  with nothing new sends nothing.
+- **Run failed:** "Skimmer run failed" with the error (Miniflux unreachable, a rejected API key…),
+  at priority 4, so it sounds and pops up.
+
+`--dry-run` sends nothing. A push that fails is logged as a warning and never fails the run.
+On a server with `auth-default-access = "deny-all"`, give skimmer a user with write-only access
+to the topic and its token, and subscribe from the ntfy app with a read-only user.
+
+```toml
+[ntfy]
+url        = "https://ntfy.example.com"
+topic      = "skimmer"
+token_file = "/run/secrets/skimmer-ntfy"
+click      = "https://skimmer.example.com"
+```
 
 ## Usage
 
@@ -192,6 +217,11 @@ service. Both units share `/var/lib/skimmer/skimmer.db`:
         interval = "24h";
       };
       web.dir = "/srv/skimmer-web"; # a copy of apps/web/dist, from `just web::build`
+      ntfy = {
+        url        = "https://ntfy.example.com";
+        topic      = "skimmer";
+        token_file = "/run/secrets/skimmer-ntfy";
+      };
     };
   };
 }

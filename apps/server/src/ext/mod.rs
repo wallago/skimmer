@@ -6,6 +6,9 @@ mod claude;
 /// Rss server.
 mod rss;
 
+/// ntfy pushes.
+pub(crate) mod ntfy;
+
 /// The service clients and the types they hand back.
 pub(crate) mod prelude {
     pub(crate) use super::claude::{Claude, output::Analysis, response::Usage, search::WebSearch};

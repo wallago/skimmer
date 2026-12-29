@@ -7,6 +7,7 @@ use std::{
 
 use claude::Claude;
 use miniflux::Miniflux;
+use ntfy::Ntfy;
 use serde::Deserialize;
 use topic::Topic;
 
@@ -21,6 +22,9 @@ mod miniflux;
 /// Per-topic settings.
 mod topic;
 
+/// ntfy push settings.
+mod ntfy;
+
 /// Server settings.
 pub(crate) mod server;
 
@@ -31,6 +35,7 @@ pub(crate) mod web;
 pub mod prelude {
     pub use super::claude::Claude;
     pub use super::miniflux::Miniflux;
+    pub use super::ntfy::Ntfy;
     pub use super::topic::Topic;
 }
 
@@ -50,6 +55,8 @@ pub struct Config {
     pub(crate) server: server::ServerConfig,
     /// The web app `skimmer serve` serves at `/`.
     pub(crate) web: web::WebConfig,
+    /// Where to push the morning's briefings and failed runs. None: no push.
+    pub ntfy: Option<Ntfy>,
     /// Who the briefing is for, in prose. Fed to Claude as standing context so
     /// it can rank entries instead of treating them all alike.
     pub reader: String,
@@ -88,6 +95,9 @@ impl Config {
             .map_err(|error| Error::Config(format!("{}: {error}", path.display())))?;
         config.claude.resolve()?;
         config.miniflux.resolve()?;
+        if let Some(ntfy) = &mut config.ntfy {
+            ntfy.resolve()?;
+        }
         Ok(config)
     }
 }
