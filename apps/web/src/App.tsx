@@ -14,11 +14,9 @@ import {
   unreadCount,
 } from "./api";
 import { BriefingRow } from "./components/BriefingRow";
-import { NotifyRow } from "./components/NotifyRow";
 import { Reader } from "./components/Reader";
 import { ServerForm } from "./components/ServerForm";
 import { Usage } from "./components/Usage";
-import { updateUnread } from "./notify";
 import type { SwipeAction } from "./swipe";
 
 /** How often the app checks for new briefings on its own while it's on screen. */
@@ -99,9 +97,6 @@ export function App() {
     // The server answered: an earlier failed sync is over.
     setSyncError(null);
     setDays(fresh);
-    // The newest day's briefings: the ones the notifications are for.
-    const newest = fresh[0] ? await getDay(fresh[0].day) : [];
-    void updateUnread(newest);
     return fresh;
   }, []);
 
@@ -329,7 +324,6 @@ export function App() {
                 ))}
               </ul>
             )}
-            {native && <NotifyRow onNotify={bump} />}
           </>
         )}
       </main>
