@@ -92,7 +92,7 @@ root `justfile` loads each one as a module, and `just ci` runs every app's
 - `apps/server/src/config/`: `Config`, read from TOML; one table per component, each listed in `config.example.toml`.
 - `apps/server/src/error.rs`: the crate's one `Error` enum.
 - `apps/server/tests/fixtures/`: files the unit tests load.
-- `apps/web/src/`: the web app; `api.ts` talks to `/api` on the server's URL (kept in `localStorage`; empty: the site the page came from; required in the Tauri app), `App.tsx` is the page, `notify.ts` posts one quiet notification per unread briefing (Android's launcher counts them on the icon) through the notification plugin's global API (`withGlobalTauri`), only in the Tauri app. `public/sw.js` only unregisters the service worker of the old PWA.
+- `apps/web/src/`: the web app; `api.ts` talks to `/api` on the server's URL (kept in `localStorage`; empty: the site the page came from; required in the Tauri app), `App.tsx` is the page. The app posts no notifications itself: they come from ntfy, which the server publishes to. `public/sw.js` only unregisters the service worker of the old PWA.
 - `just/release.just`: `just release X` opens the release PR (version bump of the crate and `package.json`, and `CHANGELOG.md`), `just release-publish X` tags main and creates the GitHub release once it is merged.
 - `.github/workflows/cd.yml`: on a `v*` tag, builds the binaries and the signed APK (`just web::apk`, needs the `ANDROID_KEYSTORE_*` secrets) and attaches them to the GitHub release.
 - `.github/workflows/ci.yml`: one job per `just ci` recipe, each run in the flake's CI shell, plus coverage, the Nix flake check, the commit-format check, the cross build and MSRV.

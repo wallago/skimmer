@@ -160,10 +160,8 @@ browser at `/`, where the URL defaults to that site.
   to keep it for later, with an undo.
 - **Morning popup:** the first time the app opens on a day with new briefings, or when they land
   while it is open. The app checks every 30 s while on screen, and on coming back to it.
-- **Notifications (app only):** after a tap on "Show new briefings as notifications", one quiet
-  notification per unread briefing of the newest day, closed once it is opened, as wallago/todo
-  does for due todos. On Android this is what badges the icon. They come from the app itself, not a push
-  server, so they appear when the app runs, not at 07:00 sharp with the app closed.
+- **Notifications:** the app posts none itself; they come from ntfy (see
+  [Push with ntfy](#push-with-ntfy)), with the app closed too.
 - **Usage:** tokens and cost per day, with the total.
 - **Refresh:** after a yes on "Refresh now?", since each topic is a paid Claude call, briefs every
   topic now instead of waiting for the next morning, then shows what it wrote. It reads "Refreshing…" while a run is going, the daily one included.
